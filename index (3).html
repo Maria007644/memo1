@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Игра Мемо: Природа</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f8ff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        p {
+            color: #7f8c8d;
+            margin-bottom: 20px;
+        }
+
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            max-width: 600px;
+            padding: 20px;
+        }
+
+        .card {
+            background-color: transparent;
+            width: 120px;
+            height: 120px;
+            perspective: 1000px;
+            cursor: pointer;
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            border-radius: 10px;
+        }
+
+        .card.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .card.matched .card-inner {
+            border: 3px solid #2ecc71;
+            box-shadow: 0 0 10px #2ecc71;
+        }
+
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            font-weight: bold;
+        }
+
+        .card-front {
+            background-color: #3498db;
+            color: white;
+            font-size: 30px;
+        }
+
+        .card-back {
+            background-color: white;
+            color: #333;
+            transform: rotateY(180deg);
+            border: 2px solid #ddd;
+            padding: 5px;
+            box-sizing: border-box;
+        }
+
+        .card-back span {
+            display: block;
+        }
+
+        .emoji {
+            font-size: 40px;
+            margin-bottom: 5px;
+        }
+        
+        .word {
+            font-size: 16px;
+        }
+
+        button {
+            margin-top: 20px;
+            padding: 10px 20px;
+            font-size: 16px;
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #c0392b;
+        }
+
+        /* Адаптивность для мобильных */
+        @media (max-width: 500px) {
+            .game-board {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 10px;
+            }
+            .card {
+                width: 90px;
+                height: 90px;
+            }
+            .emoji { font-size: 30px; }
+            .word { font-size: 12px; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Memory Game: Nature</h1>
+    <p>Найди пары: Английское слово — Русский перевод</p>
+
+    <div class="game-board" id="gameBoard">
+        <!-- Карточки будут сгенерированы здесь через JS -->
+    </div>
+
+    <button onclick="restartGame()">Начать заново</button>
+
+    <script>
+        // Данные из твоего скриншота
+        const gameData = [
+            { en: 'grass', ru: 'трава', icon: '🌿' },
+            { en: 'river', ru: 'река', icon: '🌊' },
+            { en: 'forest', ru: 'лес', icon: '🌲' },
+            { en: 'leaves', ru: 'листья', icon: '🍂' },
+            { en: 'rock', ru: 'камень', icon: '🪨' },
+            { en: 'field', ru: 'поле', icon: '🌾' },
+            { en: 'mountain', ru: 'гора', icon: '️' }
+        ];
+
+        let cardsArray = [];
+        let hasFlippedCard = false;
+        let lockBoard = false;
+        let firstCard, secondCard;
+        let matchedPairs = 0;
+
+        const boardElement = document.getElementById('gameBoard');
+
+        function initGame() {
+            boardElement.innerHTML = '';
+            cardsArray = [];
+            matchedPairs = 0;
+            hasFlippedCard = false;
+            lockBoard = false;
+            firstCard = null;
+            secondCard = null;
+
+            // Создаем массив пар
+            gameData.forEach((item, index) => {
+                // Английская карточка
+                cardsArray.push({
+                    id: index,
+                    content: item.en,
+                    type: 'en',
+                    pairId: index
+                });
+                // Русская карточка
+                cardsArray.push({
+                    id: index,
+                    content: item.ru,
+                    icon: item.icon,
+                    type: 'ru',
+                    pairId: index
+                });
+            });
+
+            // Перемешиваем
+            cardsArray.sort(() => 0.5 - Math.random());
+
+            // Рендерим
+            cardsArray.forEach(cardData => {
+                const card = document.createElement('div');
+                card.classList.add('card');
+                card.dataset.pairId = cardData.pairId;
+
+                let backContent = '';
+                if (cardData.type === 'en') {
+                    backContent = `<span class="word">${cardData.content}</span>`;
+                } else {
+                    backContent = `<span class="emoji">${cardData.icon}</span><span class="word">${cardData.content}</span>`;
+                }
+
+                card.innerHTML = `
+                    <div class="card-inner">
+                        <div class="card-front"></div>
+                        <div class="card-back">${backContent}</div>
+                    </div>
+                `;
+
+                card.addEventListener('click', flipCard);
+                boardElement.appendChild(card);
+            });
+        }
+
+        function flipCard() {
+            if (lockBoard) return;
+            if (this === firstCard) return;
+
+            this.classList.add('flipped');
+
+            if (!hasFlippedCard) {
+                hasFlippedCard = true;
+                firstCard = this;
+                return;
+            }
+
+            secondCard = this;
+            checkForMatch();
+        }
+
+        function checkForMatch() {
+            let isMatch = firstCard.dataset.pairId === secondCard.dataset.pairId;
+
+            isMatch ? disableCards() : unflipCards();
+        }
+
+        function disableCards() {
+            firstCard.classList.add('matched');
+            secondCard.classList.add('matched');
+            
+            firstCard.removeEventListener('click', flipCard);
+            secondCard.removeEventListener('click', flipCard);
+
+            matchedPairs++;
+            resetBoard();
+
+            if (matchedPairs === gameData.length) {
+                setTimeout(() => alert('Поздравляю! Ты выучил все слова! 🎉'), 500);
+            }
+        }
+
+        function unflipCards() {
+            lockBoard = true;
+
+            setTimeout(() => {
+                firstCard.classList.remove('flipped');
+                secondCard.classList.remove('flipped');
+                resetBoard();
+            }, 1000);
+        }
+
+        function resetBoard() {
+            [hasFlippedCard, lockBoard] = [false, false];
+            [firstCard, secondCard] = [null, null];
+        }
+
+        function restartGame() {
+            initGame();
+        }
+
+        // Запуск игры при загрузке
+        initGame();
+    </script>
+</body>
+</html>
